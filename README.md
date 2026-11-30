@@ -22,7 +22,7 @@ hadoop/       consultas MapReduce (src/main/java/br/ufpel/ippd/logs) + pom.xml
 spark/        consultas.py (Q1–Q5 em PySpark)
 scripts/      preparação da sessão, envio ao HDFS, validação, medição e análise
 resultados/   validação, tempos medidos, tabelas, gráficos, descrição do ambiente
-relatorio/    relatório (LaTeX, modelo SBC)
+relatorio/    relatório (LaTeX, modelo SBC) e PDF compilado
 ```
 
 ## Ambiente
@@ -32,26 +32,60 @@ Ambiente Xivoco da disciplina, imagem `gersoncavalheiro/spark-aula:3.5.0`, com
 Hadoop 3.5.0, Spark 3.5.6 sobre YARN (modo client), Java 17, Python 3.10.
 Todos os comandos abaixo são executados no **master**.
 
+Recursos: `nproc` mostra 8 CPUs no master e 4 em cada worker, mas o cgroup de
+cada contêiner limita o uso a 1 CPU (`cpu.max` = `100000 100000`); cada
+NodeManager anuncia 8 vCores e 8 GB ao YARN. Detalhes em `resultados/ambiente.txt`.
+
 ## 1. Preparar a sessão
 
 Cada sessão do ambiente começa com o Hadoop parado e sem os dados no HDFS.
 
 ```bash
-git clone <url-do-repositorio> ippd && cd ippd
+git clone https://github.com/cfrdlima/trabalho-ippd-2.git ippd && cd ippd
 scripts/setup_sessao.sh
 ```
 
 `setup_sessao.sh` executa, em ordem:
 
-1. `~/iniciar-cluster.sh` (script do ambiente: formata o NameNode se necessário,
+1. espera (até 5 min) o DNS resolver o nome completo dos três workers;
+2. `~/iniciar-cluster.sh` (script do ambiente: formata o NameNode se necessário,
    `start-dfs.sh`, `start-yarn.sh`, publica as bibliotecas do Spark no HDFS);
-2. `hdfs dfsadmin -safemode wait`;
-3. `scripts/compilar_hadoop.sh` — compila com `javac` usando `hadoop classpath`
+3. `hdfs dfsadmin -safemode wait`;
+4. `scripts/compilar_hadoop.sh` — compila com `javac` usando `hadoop classpath`
    e gera `hadoop/build/logs-mapreduce.jar`;
-4. `scripts/enviar_hdfs.sh` — gera as bases e envia ao HDFS.
+5. `scripts/enviar_hdfs.sh` — gera as bases e envia ao HDFS;
+6. confere 3 DataNodes e 3 NodeManagers ativos. A última linha deve ser
+   `Cluster pronto.`; se aparecer `ATENÇÃO: cluster incompleto`, não meça.
 
-Verificação: `hdfs dfsadmin -report` deve mostrar 3 DataNodes ativos e
-`yarn node -list` 3 NodeManagers.
+### Problemas encontrados no ambiente
+
+**NodeManager `UNHEALTHY`** (`yarn node -list` mostra 2 nós; `yarn node -list -all`
+mostra o terceiro como `UNHEALTHY`). Ver o motivo:
+
+```bash
+yarn node -status <Node-Id> | grep Health-Report
+```
+
+Se for `used space above threshold of 90.0%`, o disco do hospedeiro
+(compartilhado entre pods) está quase cheio. A Q2 grava pouco em disco local, então
+basta elevar o limite naquele worker (ex.: `worker-1`) e reiniciar o NodeManager:
+
+```bash
+ssh worker-1 "sudo sed -i 's#</configuration>#<property><name>yarn.nodemanager.disk-health-checker.max-disk-utilization-per-disk-percentage</name><value>98.0</value></property>\n</configuration>#' /opt/hadoop/etc/hadoop/yarn-site.xml; /opt/hadoop/bin/yarn --daemon stop nodemanager; /opt/hadoop/bin/yarn --daemon start nodemanager"
+sleep 30; yarn node -list | head -1     # Total Nodes:3
+```
+
+A alteração vale apenas dentro do contêiner da sessão.
+
+**Worker que não resolve no DNS** (`ERRO: ... não resolve após 5 min`): abrir
+uma sessão nova.
+
+**Limpeza ao final da sessão** (libera o disco compartilhado):
+
+```bash
+hdfs dfs -rm -r -skipTrash /dados /saidas
+rm -rf /tmp/logs-ippd
+```
 
 ### Geração dos dados e envio ao HDFS
 
@@ -127,6 +161,8 @@ EXECUCOES=3 PARALELISMOS=8 scripts/medir.sh paralelismo
 - **Paralelismo:** base de 10 milhões, P = 1, 2, 4 e 8.
 - 3 execuções por combinação (`REPETICOES=3`), relatada a mediana; uma execução de
   aquecimento por framework antes das medições, não registrada.
+- A 3ª execução das combinações com P = 8 foi feita em uma segunda sessão
+  (a primeira expirou), com `EXECUCOES=3 PARALELISMOS=8`.
 
 Definição de P (número máximo de tarefas simultâneas), igual nos dois frameworks:
 
@@ -171,4 +207,15 @@ tabelas e gráficos de `resultados/`. Compilar a partir de `relatorio/`:
 
 ```bash
 cd relatorio && pdflatex relatorio.tex && pdflatex relatorio.tex
+```
+
+O PDF compilado está em `relatorio/relatorio.pdf`.
+
+## Pacote de entrega
+
+`trabalho-ippd-2.tgz` contém os arquivos versionados (código, scripts, README,
+resultados e relatório), sem as bases geradas. Para gerar novamente:
+
+```bash
+git archive --format=tar.gz --prefix=trabalho-ippd-2/ -o trabalho-ippd-2.tgz HEAD -- . ':!trabalho-ippd-2.tgz'
 ```
