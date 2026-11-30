@@ -1,0 +1,29 @@
+# dados gerados (grandes)
+dados/logs_*.csv
+!dados/logs_exemplo.csv
+
+# build
+hadoop/target/
+hadoop/build/
+
+# saídas locais
+saidas/
+*.tgz
+*.zip
+
+# LaTeX
+relatorio/*.aux
+relatorio/*.log
+relatorio/*.out
+relatorio/*.bbl
+relatorio/*.blg
+relatorio/*.synctex.gz
+
+# ferramentas locais
+__pycache__/
+.venv/
+.idea/
+.vscode/
+
+# material da disciplina (enunciados em PDF na raiz)
+/*.pdf
