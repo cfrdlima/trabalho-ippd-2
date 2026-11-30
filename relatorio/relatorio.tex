@@ -48,13 +48,15 @@ frameworks. O \texttt{README} do pacote descreve como reproduzir cada etapa.
 Os experimentos usaram a imagem \texttt{gersoncavalheiro/spark-aula:3.5.0} do
 ambiente Xivoco da disciplina, com Hadoop 3.5.0, Spark 3.5.6 sobre YARN em modo \emph{client}, Java 17 e Python 3.10. O cluster tem quatro contêineres: o
 \emph{master} (8 CPUs, 15,5\,GB), que executa NameNode, ResourceManager e o
-\emph{driver}/cliente, e três \emph{workers} (4 CPUs e 15,5\,GB cada), que executam
-DataNode e NodeManager. O HDFS usa blocos de 128\,MB e replicação 3, de modo que
-cada worker armazena uma réplica de todos os blocos. Há, portanto, paralelismo real
-entre máquinas, mas com uma ressalva: cada NodeManager anuncia ao YARN
-8\,vCores e 8\,GB, ou seja, o dobro das 4 CPUs visíveis no contêiner. O paralelismo
-configurado no YARN não corresponde ao recurso físico, e os contêineres
-compartilham a infraestrutura com outros usuários do ambiente.
+\emph{driver}/cliente, e três \emph{workers} (4 CPUs e 15,5\,GB cada, segundo
+\texttt{nproc}), que executam DataNode e NodeManager. O HDFS usa blocos de 128\,MB e replicação 3, de modo que
+cada worker armazena uma réplica de todos os blocos. Há paralelismo real entre
+máquinas, com uma ressalva: o \emph{cgroup} de cada contêiner limita seu
+uso de CPU a uma cota de 1 núcleo (\texttt{cpu.max} $=$ 100000/100000), enquanto
+cada NodeManager anuncia ao YARN 8\,vCores. Os workers somam, portanto, 3 CPUs
+efetivas para as tarefas, e o paralelismo configurado no YARN é oito vezes o
+recurso físico de cada nó. Os contêineres compartilham ainda a infraestrutura com
+outros usuários do ambiente, inclusive o disco do hospedeiro.
 
 As bases de 10 mil, 1 milhão e 10 milhões de registros ocupam 475\,KB, 46\,MB e
 464\,MB. Foram geradas no master e enviadas ao HDFS com \texttt{hdfs dfs -put}
@@ -113,9 +115,9 @@ foi dividida em partes de 32\,MB nos dois (15 tarefas para a base de 10 milhões
 para que houvesse trabalho para $P = 8$. O experimento de volume usa $P = 4$; o de
 paralelismo, a base de 10 milhões com $P \in \{1, 2, 4, 8\}$. Cada combinação foi
 executada três vezes, alternando os frameworks, após uma execução de aquecimento
-não registrada; apresenta-se a mediana. As duas combinações com $P = 8$ tiveram
-apenas duas execuções válidas porque a sessão do ambiente expirou, e para elas a
-mediana é a média das duas.
+não registrada; apresenta-se a mediana. A terceira execução das combinações com
+$P = 8$ foi feita em uma segunda sessão, pois a primeira expirou; o cluster foi
+recriado com a mesma imagem e configuração.
 
 \section{Resultados}
 
@@ -157,19 +159,19 @@ em memória com código gerado pelo otimizador e os executores são reutilizados
 as tarefas.
 
 \textbf{Paralelismo.} O Hadoop vai de 187\,s com $P = 1$ para 91\,s com $P = 4$
-(speedup 2,1) e não melhora com $P = 8$ (90\,s). Parte da limitação é a lei de
-Amdahl: os cerca de 38\,s fixos não se paralelizam, o que limitaria o speedup a
-2,5 com $P = 4$ e a 3,3 com $P = 8$. A estagnação entre 4 e 8 sugere, além disso,
-contenção de recursos físicos: o YARN considera 8 vCores por worker, mas cada um tem
-4 CPUs, e o escalonador padrão aloca contêineres apenas pela memória, podendo
-concentrar várias tarefas num mesmo worker que divide CPU e disco. O Spark tem o
-melhor tempo com $P = 2$ (43\,s) e piora com $P = 8$ (71\,s). A diferença entre
+(speedup 2,1) e não melhora com $P = 8$ (92\,s). A explicação é a combinação da
+lei de Amdahl com o limite físico de CPU: os cerca de 38\,s fixos não se
+paralelizam e, como os workers somam só 3 CPUs efetivas, tarefas além da terceira
+apenas dividem os mesmos núcleos. Com 3 CPUs, o modelo prevê
+$38 + 149/3 \approx 88$\,s, próximo dos 91--92\,s medidos com $P = 4$ e
+$P = 8$. O YARN aceita as 8 tarefas porque considera 8 vCores por worker e o
+escalonador padrão aloca contêineres apenas pela memória. O Spark tem o
+melhor tempo com $P = 2$ (43\,s) e piora com $P = 8$ (67\,s). A diferença entre
 tempo total e interno passa de 22\,s ($P = 1, 2$) para 37\,s ($P = 8$): cada
 executor é um contêiner YARN com JVM própria, e a sessão espera seu registro. O
-tempo interno também cresce (de 21 para 33\,s), compatível com o fato de que, com
-15 partições, cada executor processa só uma ou duas e nenhum chega a aquecer a JIT.
-Com um volume tão pequeno, adicionar executores acrescenta mais custo do que
-trabalho distribuído. A execução 2 do Hadoop com $P = 2$ (145\,s, contra 114\,s
+tempo interno também cresce (de 21 para 30\,s): com 8 executores para 3 CPUs
+efetivas, as JVMs disputam os núcleos, e com 15 partições cada executor processa
+só uma ou duas, sem chegar a aquecer a JIT. A execução 2 do Hadoop com $P = 2$ (145\,s, contra 114\,s
 nas demais) mostra a variabilidade do ambiente compartilhado, contida pelo uso da
 mediana.
 
@@ -180,8 +182,8 @@ testados, nenhum framework é mais rápido em todos os cenários: com 10 mil reg
 os tempos são equivalentes e determinados por custos fixos; com 1 milhão o Hadoop
 é mais rápido (41 contra 49\,s), pois a sessão do Spark custa mais para iniciar;
 com 10 milhões o Spark leva 50\,s contra 92\,s, porque seu custo variável é muito
-menor. O Hadoop aproveita melhor o aumento de
-paralelismo porque cada tarefa sua carrega mais trabalho, enquanto no Spark o custo
+menor. O Hadoop aproveita melhor o aumento de paralelismo, até o limite das 3 CPUs
+efetivas do cluster, porque cada tarefa sua carrega mais trabalho, enquanto no Spark o custo
 de cada executor adicional supera o ganho já a partir de $P = 4$. Em
 expressividade, o Spark resolve as consultas em uma fração do código. Bases maiores e
 recursos físicos dedicados seriam necessários para observar o comportamento dos
