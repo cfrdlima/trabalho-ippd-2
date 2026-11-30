@@ -6,10 +6,13 @@ source "$(dirname "$0")/comum.sh"
 exigir_master
 
 # O DNS dos workers pode demorar a ficar pronto depois da criação dos pods.
+# O nome completo de cada worker vem da configuração SSH do ambiente; o nome
+# curto só passa a resolver depois que iniciar-cluster.sh ajusta /etc/hosts.
 echo 'Aguardando resolução de nomes dos workers...'
 for w in worker-1 worker-2 worker-3; do
-  for _ in $(seq 60); do getent hosts "$w" > /dev/null && break; sleep 5; done
-  getent hosts "$w" || { echo "ERRO: $w não resolve após 5 min" >&2; exit 1; }
+  fqdn=$(ssh -G "$w" | awk '$1 == "hostname" {print $2}')
+  for _ in $(seq 60); do getent hosts "$fqdn" > /dev/null && break; sleep 5; done
+  getent hosts "$fqdn" || { echo "ERRO: $fqdn não resolve após 5 min" >&2; exit 1; }
 done
 
 "$HOME/iniciar-cluster.sh"
