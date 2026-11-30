@@ -41,14 +41,12 @@ volumes crescentes de dados. Os dados são arquivos CSV com os campos
 distintos). As consultas são: Q1, total de acessos; Q2, acessos por IP; Q3, acessos
 por status HTTP; Q4, soma de bytes por recurso; e Q5, os dez recursos mais acessados
 (contagem decrescente, empate por nome). As cinco foram implementadas nos dois
-frameworks. Código, scripts e dados brutos das medições estão no pacote entregue e o
-\texttt{README} descreve como reproduzir cada etapa.
+frameworks. O \texttt{README} do pacote descreve como reproduzir cada etapa.
 
 \section{Ambiente}
 
-Os experimentos foram executados no ambiente Xivoco da disciplina (imagem
-\texttt{gersoncavalheiro/spark-aula:3.5.0}), com Hadoop 3.5.0, Spark 3.5.6 sobre YARN
-em modo \emph{client}, Java 17 e Python 3.10. O cluster tem quatro contêineres: o
+Os experimentos usaram a imagem \texttt{gersoncavalheiro/spark-aula:3.5.0} do
+ambiente Xivoco da disciplina, com Hadoop 3.5.0, Spark 3.5.6 sobre YARN em modo \emph{client}, Java 17 e Python 3.10. O cluster tem quatro contêineres: o
 \emph{master} (8 CPUs, 15,5\,GB), que executa NameNode, ResourceManager e o
 \emph{driver}/cliente, e três \emph{workers} (4 CPUs e 15,5\,GB cada), que executam
 DataNode e NodeManager. O HDFS usa blocos de 128\,MB e replicação 3, de modo que
@@ -102,7 +100,7 @@ coincidiram integralmente.
 Foi medida a Q2. O \textbf{tempo total} é o relógio de parede do comando completo
 (\texttt{hadoop jar} ou \texttt{spark-submit}): inclui inicialização do cliente e da
 sessão, submissão ao YARN, leitura do HDFS, processamento e escrita do resultado no
-HDFS, critério idêntico para os dois frameworks. Também foi registrado um
+HDFS. Também foi registrado um
 \textbf{tempo interno}: no Hadoop, da submissão ao término do job; no Spark, do fim
 da criação da \texttt{SparkSession} (que inclui obter e registrar os executores) ao
 fim da escrita. A remoção da saída anterior fica fora da medição.
@@ -125,7 +123,7 @@ mediana é a média das duas.
 
 \begin{figure}[ht]
   \centering
-  \includegraphics[width=0.62\textwidth]{grafico_volume.pdf}
+  \includegraphics[width=0.5\textwidth]{grafico_volume.pdf}
   \caption{Tempo mediano da Q2 por volume ($P = 4$); linhas tracejadas: tempo interno.}
   \label{fig:volume}
 \end{figure}
@@ -134,7 +132,7 @@ mediana é a média das duas.
 
 \begin{figure}[ht]
   \centering
-  \includegraphics[width=\textwidth]{grafico_paralelismo.pdf}
+  \includegraphics[width=0.82\textwidth]{grafico_paralelismo.pdf}
   \caption{Q2 sobre 10 milhões de registros: tempo mediano e speedup $T(1)/T(P)$
     calculado com o tempo total.}
   \label{fig:paralelismo}
@@ -147,9 +145,8 @@ praticamente o mesmo tempo (39 e 41\,s): quase tudo é custo fixo de alocar o
 ApplicationMaster no YARN, iniciar uma JVM por tarefa e gravar e confirmar a saída
 no HDFS. No Spark a diferença entre tempo total e interno, cerca de 29\,s, é o custo
 de criar a sessão e obter os executores; o processamento em si da base de 10 mil
-leva 12\,s. Nos dois casos o custo fixo supera o trabalho útil para as bases
-pequenas: com 10 mil registros os dois frameworks empatam (39 e 41\,s) e com
-1 milhão o Hadoop ainda é 8\,s mais rápido.
+leva 12\,s. Com 10 mil registros os dois empatam (39 e 41\,s) e com 1 milhão o
+Hadoop ainda é 8\,s mais rápido.
 
 \textbf{Volume.} De 1 para 10 milhões de registros o tempo do Hadoop sobe 52\,s
 (41 para 92\,s), enquanto o do Spark praticamente não muda (49 para 50\,s; o
@@ -157,8 +154,7 @@ interno vai de 19,9 para 21,1\,s). A diferença é coerente com o modelo de exec
 no MapReduce a saída de cada mapeador é ordenada e gravada em disco local antes do
 \emph{shuffle}, e cada tarefa é uma JVM nova; no Spark a agregação parcial é feita
 em memória com código gerado pelo otimizador e os executores são reutilizados entre
-as tarefas. Para 464\,MB o Spark ainda está longe de esgotar seus recursos, de modo
-que seu tempo continua dominado pelos custos fixos.
+as tarefas.
 
 \textbf{Paralelismo.} O Hadoop vai de 187\,s com $P = 1$ para 91\,s com $P = 4$
 (speedup 2,1) e não melhora com $P = 8$ (90\,s). Parte da limitação é a lei de
@@ -187,8 +183,7 @@ com 10 milhões o Spark leva 50\,s contra 92\,s, porque seu custo variável é m
 menor. O Hadoop aproveita melhor o aumento de
 paralelismo porque cada tarefa sua carrega mais trabalho, enquanto no Spark o custo
 de cada executor adicional supera o ganho já a partir de $P = 4$. Em
-expressividade, o Spark resolve as cinco consultas em uma fração do código,
-deixando ao otimizador decisões que no MapReduce são explícitas. Bases maiores e
+expressividade, o Spark resolve as consultas em uma fração do código. Bases maiores e
 recursos físicos dedicados seriam necessários para observar o comportamento dos
 frameworks fora do regime dominado por custos fixos.
 
