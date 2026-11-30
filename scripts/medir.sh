@@ -2,6 +2,8 @@
 # Experimentos de desempenho da consulta Q2 (acessos por IP).
 #
 # Uso: scripts/medir.sh [volume|paralelismo|todos]
+#      variáveis opcionais: REPETICOES, EXECUCOES, PARALELISMOS, BASES
+#      ex.: EXECUCOES=3 PARALELISMOS=8 scripts/medir.sh paralelismo
 #
 #  volume:      bases 10k, 1m e 10m com paralelismo P=4 nos dois frameworks
 #  paralelismo: base 10m com P = 1, 2, 4 e 8
@@ -24,6 +26,9 @@ exigir_master
 
 MODO="${1:-todos}"
 REPETICOES="${REPETICOES:-3}"
+EXECUCOES="${EXECUCOES:-$(seq 1 "$REPETICOES")}"   # ex.: EXECUCOES=3 para repetir só a 3ª execução
+PARALELISMOS="${PARALELISMOS:-1 2 4 8}"
+BASES="${BASES:-10k 1m 10m}"
 SPLIT=$((32 * 1024 * 1024))
 CSV="$REPO/resultados/tempos.csv"
 LOGS="$DADOS_LOCAL/logs-medicao"
@@ -82,8 +87,8 @@ aquecer() {
 aquecer
 
 if [[ $MODO == volume || $MODO == todos ]]; then
-  for rep in $(seq 1 "$REPETICOES"); do
-    for base in 10k 1m 10m; do
+  for rep in $EXECUCOES; do
+    for base in $BASES; do
       for fw in hadoop spark; do
         executar volume "$fw" "$base" 4 "$rep"
       done
@@ -92,8 +97,8 @@ if [[ $MODO == volume || $MODO == todos ]]; then
 fi
 
 if [[ $MODO == paralelismo || $MODO == todos ]]; then
-  for rep in $(seq 1 "$REPETICOES"); do
-    for p in 1 2 4 8; do
+  for rep in $EXECUCOES; do
+    for p in $PARALELISMOS; do
       for fw in hadoop spark; do
         executar paralelismo "$fw" 10m "$p" "$rep"
       done

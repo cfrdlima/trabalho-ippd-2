@@ -118,6 +118,9 @@ scripts/medir.sh            # volume + paralelismo (≈ 1 h)
 scripts/medir.sh volume     # só tempo x volume
 scripts/medir.sh paralelismo
 python3 scripts/analisar.py # tabelas e gráficos em resultados/
+
+# repetir combinações específicas (acrescenta linhas ao tempos.csv)
+EXECUCOES=3 PARALELISMOS=8 scripts/medir.sh paralelismo
 ```
 
 - **Volume:** bases de 10 mil, 1 milhão e 10 milhões, paralelismo P = 4.
@@ -160,3 +163,12 @@ explícito (sem `inferSchema`). Q1: `count` global; Q2/Q3: `groupBy().count()`
 `groupBy().sum("bytes")`; Q5: contagem por recurso seguida de
 `orderBy(desc(acessos), asc(recurso)).limit(10)`, que o otimizador executa como
 top-k por partição com junção no driver.
+
+## Relatório
+
+`relatorio/relatorio.tex` (layout SBC em `relatorio/sbc-template.sty`) usa as
+tabelas e gráficos de `resultados/`. Compilar a partir de `relatorio/`:
+
+```bash
+cd relatorio && pdflatex relatorio.tex && pdflatex relatorio.tex
+```

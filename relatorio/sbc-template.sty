@@ -1,0 +1,35 @@
+% Layout no padrão dos artigos da SBC: A4, Times 12 pt, margens
+% 3,5 cm (superior), 2,5 cm (inferior) e 3 cm (laterais), resumo e
+% abstract recuados, seções numeradas em negrito.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{sbc-template}[2026/11/30 layout SBC]
+
+\RequirePackage{mathptmx}
+\RequirePackage[a4paper,top=3.5cm,bottom=2.5cm,left=3cm,right=3cm]{geometry}
+\RequirePackage[font=small,labelfont=bf,labelsep=period,skip=4pt]{caption}
+
+\setlength{\parindent}{1.27cm}
+\setlength{\parskip}{4pt}
+
+\def\address#1{\gdef\@address{#1}}
+\def\@address{}
+
+\renewcommand{\maketitle}{%
+  \begin{center}
+    {\fontsize{16}{20}\selectfont\bfseries\@title\par}
+    \vspace{10pt}
+    {\bfseries\@author\par}
+    \vspace{6pt}
+    {\small\@address\par}
+  \end{center}
+  \vspace{6pt}}
+
+\renewenvironment{abstract}%
+  {\list{}{\leftmargin=0.8cm\rightmargin=0.8cm}\item\relax\small\itshape
+   \noindent\textbf{\upshape Resumo.}\ }%
+  {\endlist}
+
+\renewcommand{\section}{\@startsection{section}{1}{\z@}%
+  {-10pt plus -2pt}{4pt}{\fontsize{13}{15}\selectfont\bfseries}}
+\renewcommand{\subsection}{\@startsection{subsection}{2}{\z@}%
+  {-8pt plus -2pt}{2pt}{\normalsize\bfseries}}

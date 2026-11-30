@@ -79,7 +79,8 @@ def tabela_md(linhas, coluna_chave):
     for l in linhas:
         chave = BASES[l["base"]] if coluna_chave == "Registros" else str(l["p"])
         interna = f"{l['mediana_interna']:.2f}" if l["mediana_interna"] is not None else "-"
-        out.append(f"| {NOMES[l['fw']]} | {chave} | " + " | ".join(f"{t:.2f}" for t in l["totais"])
+        execs = [f"{t:.2f}" for t in l["totais"]] + ["-"] * (n - len(l["totais"]))
+        out.append(f"| {NOMES[l['fw']]} | {chave} | " + " | ".join(execs)
                    + f" | **{l['mediana']:.2f}** | {interna} |")
     return "\n".join(out)
 
@@ -132,7 +133,7 @@ def grafico_paralelismo(linhas, destino):
     ax1.set_ylim(bottom=0)
     ax1.set_title("Q2, 10 milhões — tempo")
     ax2.set_yscale("log", base=2)
-    ax2.set_yticks(todos, [str(t) for t in todos])
+    ax2.set_yticks([0.5] + todos, ["0,5"] + [str(t) for t in todos])
     ax2.set_ylabel("Speedup T(1)/T(P)")
     ax2.set_title("Q2, 10 milhões — speedup")
     fig.tight_layout()

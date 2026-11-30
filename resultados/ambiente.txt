@@ -1,0 +1,34 @@
+# Ambiente de execução — 2026-11-30T14:39:16+00:00
+## Versões
+Hadoop 3.5.0
+version 3.5.6
+openjdk version "17.0.20.1" 2026-08-18
+Python 3.10.12
+## Recursos físicos por nó (nproc / memória)
+master: 8 CPUs, 15883 MB
+worker-1: 4 CPUs, 15880 MB
+worker-2: 4 CPUs, 15873 MB
+worker-3: 4 CPUs, 15882 MB
+## Recursos configurados no YARN (por NodeManager)
+worker-1   RUNNING   Configured Resources : <memory:8192, vCores:8>
+worker-2   RUNNING   Configured Resources : <memory:8192, vCores:8>
+worker-3   RUNNING   Configured Resources : <memory:8192, vCores:8>
+## HDFS
+Configured Capacity: 352636514304 (328.42 GB)
+Live datanodes (3):
+dfs.blocksize = 134217728
+dfs.replication = 3
+-rw-r--r--   3 aluno supergroup    475.5 K 2026-11-30 14:27 /dados/logs/logs_10k.csv
+-rw-r--r--   3 aluno supergroup    464.3 M 2026-11-30 14:27 /dados/logs/logs_10m.csv
+-rw-r--r--   3 aluno supergroup     46.4 M 2026-11-30 14:27 /dados/logs/logs_1m.csv
+-rw-r--r--   3 aluno supergroup      4.6 K 2026-11-30 14:27 /dados/logs/logs_exemplo.csv
+## Spark (spark-defaults.conf)
+spark.master                     yarn
+spark.submit.deployMode          client
+spark.yarn.archive               hdfs:///spark/spark-libs.zip
+spark.executor.instances         2
+spark.executor.cores             1
+spark.executor.memory            512m
+spark.driver.memory              512m
+spark.dynamicAllocation.enabled  false
+spark.eventLog.enabled           false

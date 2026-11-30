@@ -1,0 +1,17 @@
+\begin{table}[ht]
+\centering\small
+\caption{Tempo de execução da Q2 (s) por volume de dados, P = 4.}
+\label{tab:volume}
+\begin{tabular}{llrrrrr}
+\hline
+Framework & Registros & Exec. 1 & Exec. 2 & Exec. 3 & Mediana & Med. interna \\
+\hline
+Hadoop & 10 mil & 40,30 & 39,29 & 38,74 & \textbf{39,29} & 37,75 \\
+Hadoop & 1 milhão & 40,83 & 40,62 & 40,62 & \textbf{40,62} & 39,11 \\
+Hadoop & 10 milhões & 92,30 & 88,37 & 93,63 & \textbf{92,30} & 90,70 \\
+Spark & 10 mil & 41,08 & 45,40 & 40,59 & \textbf{41,08} & 12,08 \\
+Spark & 1 milhão & 49,02 & 48,41 & 49,29 & \textbf{49,02} & 19,85 \\
+Spark & 10 milhões & 49,58 & 49,85 & 51,28 & \textbf{49,85} & 21,07 \\
+\hline
+\end{tabular}
+\end{table}

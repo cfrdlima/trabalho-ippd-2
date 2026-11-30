@@ -16,6 +16,12 @@ for no in master $(cat "$HADOOP_HOME/etc/hadoop/workers"); do
     || echo "$no: indisponível"
 done
 
+echo "## Limite de CPU do contêiner (cgroup cpu.max: cota período; 'max' = sem limite)"
+for no in master $(cat "$HADOOP_HOME/etc/hadoop/workers"); do
+  ssh -o BatchMode=yes -o ConnectTimeout=5 "$no" \
+    'echo "$(hostname): $(cat /sys/fs/cgroup/cpu.max 2>/dev/null || cat /sys/fs/cgroup/cpu/cpu.cfs_quota_us 2>/dev/null)"' 2>/dev/null
+done
+
 echo "## Recursos configurados no YARN (por NodeManager)"
 yarn node -list -showDetails 2>/dev/null | grep -E 'worker|Configured Resources|memory|vCores' || true
 
